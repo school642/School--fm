@@ -1,0 +1,295 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>School FM</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f1f5f9;
+  color: #172554;
+}
+header {
+  background: #123c69;
+  color: white;
+  text-align: center;
+  padding: 28px 15px;
+}
+header h1 { margin: 0 0 8px; }
+header p { margin: 0; }
+main {
+  max-width: 750px;
+  margin: 24px auto;
+  padding: 0 15px;
+}
+.card {
+  background: white;
+  padding: 20px;
+  margin-bottom: 18px;
+  border-radius: 14px;
+  box-shadow: 0 3px 12px #00000010;
+}
+h2 { color: #123c69; margin-top: 0; }
+input, select {
+  width: 100%;
+  padding: 12px;
+  margin: 8px 0 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 16px;
+}
+button {
+  border: 0;
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin: 5px 4px 5px 0;
+  background: #1769aa;
+  color: white;
+  font-size: 15px;
+  cursor: pointer;
+}
+button:disabled { opacity: .5; cursor: not-allowed; }
+.stop { background: #c0392b; }
+.approve { background: #16834a; }
+audio { width: 100%; margin-top: 10px; }
+.item {
+  border: 1px solid #dbeafe;
+  border-radius: 10px;
+  padding: 14px;
+  margin: 12px 0;
+}
+.small { color: #64748b; font-size: 14px; }
+#status { font-weight: bold; margin-top: 12px; }
+footer {
+  text-align: center;
+  padding: 20px;
+  color: #64748b;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎙️ School FM</h1>
+  <p>Your School, Your Voice, Your Radio!</p>
+</header>
+
+<main>
+
+<section class="card">
+  <h2>🎤 Student Voice Recording</h2>
+  <p>Record your story, quiz or school news.</p>
+
+  <label>Student Name</label>
+  <input id="studentName" type="text" placeholder="Enter your name">
+
+  <label>Recording Title</label>
+  <input id="recordTitle" type="text" placeholder="Enter recording title">
+
+  <label>Select Category</label>
+  <select id="category">
+    <option value="Story">📖 Story</option>
+    <option value="Quiz">❓ Quiz</option>
+    <option value="School News">📰 School News</option>
+  </select>
+
+  <button id="startBtn" onclick="startRecording()">🔴 Start Recording</button>
+  <button id="stopBtn" class="stop" onclick="stopRecording()" disabled>⏹ Stop Recording</button>
+
+  <p id="status">Ready to record!</p>
+  <audio id="preview" controls hidden></audio>
+  <button id="submitBtn" onclick="submitRecording()" disabled>📤 Submit for Teacher Approval</button>
+</section>
+
+<section class="card">
+  <h2>👩‍🏫 Teacher Approval</h2>
+  <p class="small">Review student recordings and approve them for broadcasting.</p>
+  <div id="pendingList">
+    <p class="small">No recordings waiting for approval.</p>
+  </div>
+</section>
+
+<section class="card">
+  <h2>📻 School FM Broadcast</h2>
+  <p class="small">Listen to recordings approved by the teacher.</p>
+  <div id="approvedList">
+    <p class="small">No approved recordings yet.</p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <p>© 2026 School FM | Learn, Share and Broadcast</p>
+  <p class="small">A student-powered school radio platform.</p>
+</footer>
+
+<script>
+let mediaRecorder;
+let audioChunks = [];
+let currentAudio = null;
+let pendingRecordings = [];
+let approvedRecordings = [];
+
+async function startRecording() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    document.getElementById("status").textContent =
+      "Recording is not supported in this browser.";
+    return;
+  }
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    audioChunks = [];
+
+    mediaRecorder = new MediaRecorder(stream);
+
+    mediaRecorder.ondataavailable = function(event) {
+      if (event.data.size > 0) audioChunks.push(event.data);
+    };
+
+    mediaRecorder.onstop = function() {
+      const audioBlob = new Blob(audioChunks, { type: "audio/webm" });
+      currentAudio = URL.createObjectURL(audioBlob);
+
+      const preview = document.getElementById("preview");
+      preview.src = currentAudio;
+      preview.hidden = false;
+
+      document.getElementById("submitBtn").disabled = false;
+      document.getElementById("status").textContent =
+        "Recording complete! Listen and submit for approval.";
+
+      stream.getTracks().forEach(track => track.stop());
+    };
+
+    mediaRecorder.start();
+    document.getElementById("startBtn").disabled = true;
+    document.getElementById("stopBtn").disabled = false;
+    document.getElementById("submitBtn").disabled = true;
+    document.getElementById("status").textContent = "🔴 Recording...";
+  } catch (error) {
+    document.getElementById("status").textContent =
+      "Microphone permission denied or unavailable. Please allow microphone access.";
+  }
+}
+
+function stopRecording() {
+  if (mediaRecorder && mediaRecorder.state === "recording") {
+    mediaRecorder.stop();
+    document.getElementById("startBtn").disabled = false;
+    document.getElementById("stopBtn").disabled = true;
+  }
+}
+
+function submitRecording() {
+  const name = document.getElementById("studentName").value.trim();
+  const title = document.getElementById("recordTitle").value.trim();
+  const category = document.getElementById("category").value;
+
+  if (!name || !title) {
+    alert("Please enter student name and recording title.");
+    return;
+  }
+
+  if (!currentAudio) {
+    alert("Please record audio first.");
+    return;
+  }
+
+  pendingRecordings.push({
+    name: name,
+    title: title,
+    category: category,
+    audio: currentAudio
+  });
+
+  currentAudio = null;
+  document.getElementById("preview").hidden = true;
+  document.getElementById("preview").src = "";
+  document.getElementById("submitBtn").disabled = true;
+  document.getElementById("studentName").value = "";
+  document.getElementById("recordTitle").value = "";
+  document.getElementById("status").textContent =
+    "✅ Submitted! Waiting for teacher approval.";
+
+  renderPending();
+}
+
+function renderPending() {
+  const area = document.getElementById("pendingList");
+  area.innerHTML = "";
+
+  if (pendingRecordings.length === 0) {
+    area.innerHTML = '<p class="small">No recordings waiting for approval.</p>';
+    return;
+  }
+
+  pendingRecordings.forEach((record, index) => {
+    const item = document.createElement("div");
+    item.className = "item";
+
+    const heading = document.createElement("strong");
+    heading.textContent = record.title;
+
+    const details = document.createElement("p");
+    details.textContent = record.name + " • " + record.category;
+
+    const audio = document.createElement("audio");
+    audio.controls = true;
+    audio.src = record.audio;
+
+    const button = document.createElement("button");
+    button.className = "approve";
+    button.textContent = "✅ Approve & Broadcast";
+    button.onclick = function() {
+      approveRecording(index);
+    };
+
+    item.append(heading, details, audio, button);
+    area.appendChild(item);
+  });
+}
+
+function approveRecording(index) {
+  const record = pendingRecordings.splice(index, 1)[0];
+  approvedRecordings.push(record);
+  renderPending();
+  renderApproved();
+}
+
+function renderApproved() {
+  const area = document.getElementById("approvedList");
+  area.innerHTML = "";
+
+  if (approvedRecordings.length === 0) {
+    area.innerHTML = '<p class="small">No approved recordings yet.</p>';
+    return;
+  }
+
+  approvedRecordings.forEach(record => {
+    const item = document.createElement("div");
+    item.className = "item";
+
+    const heading = document.createElement("strong");
+    heading.textContent = "📻 " + record.title;
+
+    const details = document.createElement("p");
+    details.textContent = record.name + " • " + record.category;
+
+    const audio = document.createElement("audio");
+    audio.controls = true;
+    audio.src = record.audio;
+
+    item.append(heading, details, audio);
+    area.appendChild(item);
+  });
+}
+</script>
+
+</body>
+</html>
